@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚡ 澎湃社区 - 全功能实时社交大厅</title>
+    <style>
+        :root { --primary: #1877f2; --bg: #f0f2f5; --text: #050505; --muted: #65676b; }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background-color: var(--bg); margin: 0; padding: 20px; display: flex; justify-content: center; color: var(--text); }
+        .container { width: 100%; max-width: 620px; }
+        .card { background: #fff; padding: 20px; border-radius: 16px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); box-sizing: border-box; }
+        h2 { margin-top: 0; font-size: 20px; display: flex; align-items: center; gap: 8px; }
+        input, textarea, select { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #ced4da; border-radius: 8px; font-size: 14px; box-sizing: border-box; outline: none; }
+        textarea { resize: none; height: 80px; }
+        input:focus, textarea:focus { border-color: var(--primary); }
+        button { background-color: var(--primary); color: white; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 14px; transition: background 0.2s; }
+        button:hover { background-color: #166fe5; }
+        
+        /* 顶部功能栏 */
+        .top-bar { display: flex; gap: 10px; margin-bottom: 15px; }
+        .top-bar input { margin-bottom: 0; }
+
+        /* 微博卡片样式 */
+        .tweet { background: #fff; padding: 20px; border-radius: 16px; margin-bottom: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.04); position: relative; }
+        .tweet-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .user-info { display: flex; align-items: center; gap: 12px; }
+        .avatar { width: 42px; height: 42px; border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; text-shadow: 1px 1px 2px rgba(0,0,0,0.2); }
+        .username { font-weight: bold; font-size: 16px; }
+        .tag-badge { background: #e4e6eb; color: var(--muted); padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+        .tweet-content { font-size: 16px; line-height: 1.5; white-space: pre-wrap; margin-bottom: 15px; }
+        
+        /* 互动工具栏 */
+        .actions { display: flex; gap: 20px; border-top: 1px solid #f0f2f5; border-bottom: 1px solid #f0f2f5; padding: 10px 0; margin-bottom: 15px; }
+        .action-btn { background: none; color: var(--muted); padding: 6px 12px; border-radius: 6px; display: flex; align-items: center; gap: 6px; font-size: 14px; }
+        .action-btn:hover { background: #f2f3f5; color: var(--text); }
+        .action-btn.liked { color: #e41e3f; }
+
+        /* 评论区样式 */
+        .comment-section { background: #f7f8fa; padding: 15px; border-radius: 12px; }
+        .comment-list { margin-bottom: 10px; max-height: 200px; overflow-y: auto; }
+        .comment-item { font-size: 13px; line-height: 1.4; padding: 6px 0; border-bottom: 1px dashed #e4e6eb; }
+        .comment-item:last-child { border-bottom: none; }
+        .comment-user { font-weight: bold; color: #050505; }
+        .comment-box { display: flex; gap: 8px; margin-top: 10px; }
+        .comment-box input { margin-bottom: 0; padding: 8px; border-radius: 6px; }
+        .comment-box button { padding: 8px 12px; font-size: 12px; border-radius: 6px; }
+        
+        .time { font-size: 12px; color: var(--muted); }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="card" id="authBox">
+            <h2>🔑 欢迎来到澎湃社区</h2>
+            <p style="color: var(--muted); margin-top: -5px;">起个响亮的大名，解锁点赞、评论和发帖全功能</p>
+            <input type="text" id="usernameInput" placeholder="请输入你的社交昵称（如：冲浪教头小李）">
+            <button id="loginBtn">确定并进入大厅</button>
+        </div>
+
+        <div id="mainApp" style="display: none;">
+            <div class="card">
+                <h2>📢 记录这一刻...</h2>
+                <textarea id="tweetContent" placeholder="有什么新鲜事想分享？朋友们都能实时看到..."></textarea>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <select id="tagSelect" style="width: 150px; margin-bottom: 0;">
+                        <option value="新鲜事">🌍 新鲜事</option>
+                        <option value="科技">💻 科技</option>
+                        <option value="吃瓜">🍉 吃瓜</option>
+                        <option value="生活">🏡 生活</option>
+                    </select>
+                    <button id="sendBtn" style="margin-left: auto;">发布动态</button>
+                </div>
+            </div>
+
+            <div class="top-bar">
+                <input type="text" id="searchInput" placeholder="🔍 输入关键词，实时过滤动态...">
+            </div>
+
+            <div id="tweetsList">
+                <p style="text-align: center; color: var(--muted);">正在架设超高速数据信道...</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, push, set, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        // 绑定你的专属云端抽屉链接
+        const firebaseConfig = {
+            apiKey: "AIzaSyAw1dejoHuWS8WAs3UiS6lK-k5HKv5rrNk",
+            authDomain: "website-59c9b.firebaseapp.com",
+            databaseURL: "https://website-59c9b-default-rtdb.firebaseio.com",
+            projectId: "website-59c9b",
+            storageBucket: "website-59c9b.firebasestorage.app",
+            messagingSenderId: "974898441915",
+            appId: "1:974898441915:web:469203b88d97dfeea8c39e",
+            measurementId: "G-D8MCTHGZNY"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // 元素抓取
+        const authBox = document.getElementById('authBox');
+        const mainApp = document.getElementById('mainApp');
+        const usernameInput = document.getElementById('usernameInput');
+        const tweetContent = document.getElementById('tweetContent');
+        const tagSelect = document.getElementById('tagSelect');
+        const searchInput = document.getElementById('searchInput');
+        const tweetsList = document.getElementById('tweetsList');
+
+        let myName = "";
+        let allTweets = {}; // 缓存本地数据用于搜索过滤
+
+        // 头像颜色随机生成器
+        const getAvatarStyle = (name) => {
+            const colors = ['#1877f2', '#2ecc71', '#9b59b6', '#e67e22', '#e74c3c', '#1abc9c', '#f1c40f'];
+            let charCodeSum = 0;
+            for (let i = 0; i < name.length; i++) charCodeSum += name.charCodeAt(i);
+            const color = colors[charCodeSum % colors.length];
+            return `background-color: ${color};`;
+        };
+
+        // 身份确定
+        document.getElementById('loginBtn').addEventListener('click', () => {
+            myName = usernameInput.value.trim();
+            if (!myName) { alert("昵称不能为空哦！"); return; }
+            authBox.style.display = 'none';
+            mainApp.style.display = 'block';
+        });
+
+        // 功能 1：发布新动态
+        document.getElementById('sendBtn').addEventListener('click', async () => {
+            const text = tweetContent.value.trim();
+            if (!text) return;
+
+            try {
+                const postsRef = ref(db, 'super_posts');
+                const newPostRef = push(postsRef);
+                await set(newPostRef, {
+                    username: myName,
+                    content: text,
+                    tag: tagSelect.value,
+                    time: new Date().toLocaleString(),
+                    likes: 0
+                });
+                tweetContent.value = "";
+            } catch (e) { alert("发送失败，请检查网络！"); }
+        });
+
+        // 渲染函数：把数据转换成漂亮的网页，支持搜索词过滤
+        const renderTweets = (filterWord = "") => {
+            tweetsList.innerHTML = "";
+            if (!allTweets) {
+                tweetsList.innerHTML = '<p style="text-align: center; color: var(--muted);">大厅空空如也，快来发第一条动态吧！</p>';
+                return;
+            }
+
+            // 将对象转为带有 ID 的数组，并进行倒序（最新发表在最前）
+            const list = Object.keys(allTweets).map(key => ({ id: key, ...allTweets[key] })).reverse();
+
+            list.forEach(tweet => {
+                // 搜索功能：如果不匹配关键词，则直接跳过不渲染
+                if (filterWord && !tweet.content.toLowerCase().includes(filterWord.toLowerCase()) && !tweet.username.toLowerCase().includes(filterWord.toLowerCase())) {
+                    return;
+                }
+
+                const tweetDiv = document.createElement('div');
+                tweetDiv.className = 'tweet';
+                
+                // 处理评论数据
+                let commentsHtml = "";
+                if (tweet.comments) {
+                    Object.values(tweet.comments).forEach(c => {
+                        commentsHtml += `
+                            <div class="comment-item">
+                                <span class="comment-user">${c.user}:</span> ${c.text}
+                            </div>
+                        `;
+                    });
+                } else {
+                    commentsHtml = `<p style="color:var(--muted); font-size:12px; margin:0;" id="no-comm-${tweet.id}">暂无评论，快来抢沙发...</p>`;
+                }
+
+                tweetDiv.innerHTML = `
+                    <div class="tweet-header">
+                        <div class="user-info">
+                            <div class="avatar" style="${getAvatarStyle(tweet.username)}">${tweet.username.charAt(0)}</div>
+                            <div>
+                                <div class="username">${tweet.username}</div>
+                                <div class="time">🕒 ${tweet.time}</div>
+                            </div>
+                        </div>
+                        <span class="tag-badge"># ${tweet.tag}</span>
+                    </div>
+                    <div class="tweet-content">${tweet.content}</div>
+                    
+                    <div class="actions">
+                        <button class="action-btn" data-id="${tweet.id}" onclick="window.likePost('${tweet.id}')">
+                            ❤️ 点赞 (<span id="like-count-${tweet.id}">${tweet.likes || 0}</span>)
+                        </button>
+                    </div>
+
+                    <div class="comment-section">
+                        <div class="comment-list" id="comment-list-${tweet.id}">
+                            ${commentsHtml}
+                        </div>
+                        <div class="comment-box">
+                            <input type="text" id="comment-input-${tweet.id}" placeholder="写下你的神评论...">
+                            <button onclick="window.sendComment('${tweet.id}')">评论</button>
+                        </div>
+                    </div>
+                `;
+                tweetsList.appendChild(tweetDiv);
+            });
+        };
+
+        // 功能 2：监听全站数据流
+        const postsRef = ref(db, 'super_posts');
+        onValue(postsRef, (snapshot) => {
+            allTweets = snapshot.val();
+            renderTweets(searchInput.value);
+        });
+
+        // 功能 3：实时搜索框监听
+        searchInput.addEventListener('input', (e) => {
+            renderTweets(e.target.value);
+        });
+
+        // 功能 4：原子级事务点赞（防止多个人同时点赞数据错乱）
+        window.likePost = (postId) => {
+            const postLikesRef = ref(db, `super_posts/${postId}/likes`);
+            runTransaction(postLikesRef, (currentLikes) => {
+                return (currentLikes || 0) + 1;
+            });
+        };
+
+        // 功能 5：评论发布引擎
+        window.sendComment = async (postId) => {
+            const inputElement = document.getElementById(`comment-input-${postId}`);
+            const commentText = inputElement.value.trim();
+            if (!commentText) return;
+
+            try {
+                const commentsRef = ref(db, `super_posts/${postId}/comments`);
+                const newCommentRef = push(commentsRef);
+                await set(newCommentRef, {
+                    user: myName,
+                    text: commentText
+                });
+                inputElement.value = ""; // 清空输入框
+            } catch (e) { alert("评论失败！"); }
+        };
+    </script>
+</body>
+</html>
